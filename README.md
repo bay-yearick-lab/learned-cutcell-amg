@@ -66,16 +66,16 @@ The method handles all three inside one two-level preconditioner. Polynomial-pre
 
 **Figure 6.** Differentiable solves. 374 cell diffusivities are recovered from the PDE state on a cut domain. The backward pass of `jax.custom_vjp` solves one adjoint system $A^\top \lambda = \partial L / \partial u$ instead of differentiating through solver iterations, so memory is independent of the iteration count. The implicit gradient matches finite differences to $3.8 \times 10^{-8}$.
 
-Full per-grid results (RTX 5060 Ti, FP64; CPU columns use SciPy sparse). Solve columns give PCG iterations and solve time in ms, setup excluded; the setup column covers aggregation, prolongator, smoother and coarse factorization.
+Full per-grid results (RTX 5060 Ti, FP64; CPU columns use SciPy sparse). Solve columns give PCG iterations and, in parentheses, solve time in ms with setup excluded. Setup (ms) covers aggregation, prolongator, smoother and coarse factorization.
 
-| Grid | Unknowns | Jacobi, CPU | SA, CPU | Learned, CPU | Learned, GPU | Setup (ms), SA / learned | GPU MB |
+| Grid | Unknowns | Jacobi CPU | SA CPU | Learned CPU | Learned GPU | Setup SA / learned | GPU MB |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| $48^2$ | 2,240 | 262 (3.8) | 32 (2.7) | 15 (1.7) | 15 (5.4) | 4 / 14 | 0.9 |
-| $64^2$ | 3,919 | 354 (8.0) | 34 (4.1) | 17 (2.9) | 17 (6.8) | 6 / 25 | 1.8 |
-| $96^2$ | 8,684 | 544 (23.4) | 38 (9.5) | 19 (6.9) | 19 (6.9) | 11 / 57 | 5.5 |
-| $128^2$ | 15,323 | 740 (112.6) | 40 (22.4) | 20 (15.2) | **20 (8.9)** | 18 / 164 | 13.1 |
-| $192^2$ | 34,222 | 1,120 (384.6) | 41 (53.6) | 22 (39.8) | **22 (24.2)** | 69 / 309 | 49.7 |
-| $224^2$ | 46,478 | 1,323 (544.2) | 43 (92.5) | 22 (69.8) | **22 (35.0)** | 84 / 456 | 85.3 |
+| 48² | 2,240 | 262&nbsp;(3.8) | 32&nbsp;(2.7) | 15&nbsp;(1.7) | 15&nbsp;(5.4) | 4&nbsp;/&nbsp;14 | 0.9 |
+| 64² | 3,919 | 354&nbsp;(8.0) | 34&nbsp;(4.1) | 17&nbsp;(2.9) | 17&nbsp;(6.8) | 6&nbsp;/&nbsp;25 | 1.8 |
+| 96² | 8,684 | 544&nbsp;(23.4) | 38&nbsp;(9.5) | 19&nbsp;(6.9) | 19&nbsp;(6.9) | 11&nbsp;/&nbsp;57 | 5.5 |
+| 128² | 15,323 | 740&nbsp;(112.6) | 40&nbsp;(22.4) | 20&nbsp;(15.2) | **20&nbsp;(8.9)** | 18&nbsp;/&nbsp;164 | 13.1 |
+| 192² | 34,222 | 1,120&nbsp;(384.6) | 41&nbsp;(53.6) | 22&nbsp;(39.8) | **22&nbsp;(24.2)** | 69&nbsp;/&nbsp;309 | 49.7 |
+| 224² | 46,478 | 1,323&nbsp;(544.2) | 43&nbsp;(92.5) | 22&nbsp;(69.8) | **22&nbsp;(35.0)** | 84&nbsp;/&nbsp;456 | 85.3 |
 
 At $224^2$ the learned setup splits into graph-feature extraction (392 ms, SciPy on the CPU), network inference (41 ms on the GPU) and the Galerkin product with coarse factorization (23 ms). When one operator is reused across right-hand sides, as in implicit time stepping with fixed coefficients, setup plus GPU solves overtakes SA setup plus CPU solves from the seventh solve on ($456 + 35k < 84 + 92.5k$ for $k \ge 7$).
 

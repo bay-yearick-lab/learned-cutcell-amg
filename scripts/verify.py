@@ -102,7 +102,7 @@ def main() -> None:
     print(f"   Jacobi-PCG       : {res_jac.iterations:3d} iters (rel={res_jac.rel_residual:.2e})")
     print(f"   Classical UA-AMG : {res_ua.iterations:3d} iters (rel={res_ua.rel_residual:.2e})")
     print(f"   Classical SA-AMG : {res_sa.iterations:3d} iters (rel={res_sa.rel_residual:.2e})")
-    print(f"   Learned AI-AMG   : {res_ai.iterations:3d} iters (rel={res_ai.rel_residual:.2e}, PU err={pu_err:.1e})")
+    print(f"   Learned AMG      : {res_ai.iterations:3d} iters (rel={res_ai.rel_residual:.2e}, PU err={pu_err:.1e})")
     assert pu_err < 1e-14
     assert res_ai.converged
 

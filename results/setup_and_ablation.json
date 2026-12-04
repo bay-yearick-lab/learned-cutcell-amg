@@ -1,0 +1,77 @@
+{
+  "setup": [
+    {
+      "nx": 48,
+      "n_dof": 2240,
+      "sa_setup_ms": 3.9030509997246554,
+      "ai_setup_ms": 14.386024000032194,
+      "ai_graph_ms": 11.014097000042966,
+      "ai_inference_ms": 2.6824010001291754,
+      "ai_galerkin_ms": 0.6895259998600523
+    },
+    {
+      "nx": 64,
+      "n_dof": 3919,
+      "sa_setup_ms": 5.616506000023946,
+      "ai_setup_ms": 25.376781999966624,
+      "ai_graph_ms": 19.80937200005428,
+      "ai_inference_ms": 4.339756999797828,
+      "ai_galerkin_ms": 1.2276530001145147
+    },
+    {
+      "nx": 96,
+      "n_dof": 8684,
+      "sa_setup_ms": 10.800706999816612,
+      "ai_setup_ms": 57.25090000032651,
+      "ai_graph_ms": 46.45956100011972,
+      "ai_inference_ms": 7.983175999925152,
+      "ai_galerkin_ms": 2.8081630002816382
+    },
+    {
+      "nx": 128,
+      "n_dof": 15323,
+      "sa_setup_ms": 18.415755999740213,
+      "ai_setup_ms": 163.75532100028067,
+      "ai_graph_ms": 144.55427300026713,
+      "ai_inference_ms": 13.71973599998455,
+      "ai_galerkin_ms": 5.481312000028993
+    },
+    {
+      "nx": 192,
+      "n_dof": 34222,
+      "sa_setup_ms": 69.2378529997768,
+      "ai_setup_ms": 309.4972730000336,
+      "ai_graph_ms": 263.71496899992053,
+      "ai_inference_ms": 30.635604000053718,
+      "ai_galerkin_ms": 15.146700000059354
+    },
+    {
+      "nx": 224,
+      "n_dof": 46478,
+      "sa_setup_ms": 84.33365000018966,
+      "ai_setup_ms": 456.150204000096,
+      "ai_graph_ms": 391.50722299973495,
+      "ai_inference_ms": 41.26324300023043,
+      "ai_galerkin_ms": 23.3797380001306
+    }
+  ],
+  "ablation": {
+    "96": {
+      "sa1_jacobi": 38,
+      "sa2_jacobi": 34,
+      "learned_P_jacobi": 26,
+      "sa1_learned_S": 33,
+      "sa2_learned_S": 31,
+      "learned_P_learned_S": 19
+    },
+    "224": {
+      "sa1_jacobi": 43,
+      "sa2_jacobi": 38,
+      "learned_P_jacobi": 27,
+      "sa1_learned_S": 40,
+      "sa2_learned_S": 36,
+      "learned_P_learned_S": 22
+    }
+  },
+  "inference_device": "cuda"
+}

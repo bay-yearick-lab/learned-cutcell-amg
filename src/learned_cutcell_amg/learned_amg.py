@@ -129,7 +129,7 @@ def extract_prolongator_graph(
     agg_ci = np.bincount(agg_id, weights=prob.grid_ij[:, 0], minlength=n_coarse) / np.maximum(agg_counts, 1.0)
     agg_cj = np.bincount(agg_id, weights=prob.grid_ij[:, 1], minlength=n_coarse) / np.maximum(agg_counts, 1.0)
 
-    # Rotation-invariant 1-, 2-, and 3-hop algebraic couplings!
+    # Rotation-invariant 1-, 2-, and 3-hop algebraic couplings
     # M_step = -D^{-1} A_off propagates along strong anisotropic directions at ANY angle psi.
     A_off = (A - sp.diags(diag, format="csr")).tocsr()
     A_off.eliminate_zeros()
@@ -187,7 +187,7 @@ def extract_prolongator_graph(
 
     # Normalized symmetric coupling A_tilde_ij = A_ij / sqrt(A_ii A_jj)
     a_tilde = a_off_val * inv_sqrt_d[a_off_row] * inv_sqrt_d[a_off_col]
-    # Also compute 2-hop normalized coupling (A_tilde^2)_ij on the same edges -> helps SPAI invert 2-hop anisotropy!
+    # Also compute 2-hop normalized coupling (A_tilde^2)_ij on the same edges -> helps SPAI invert 2-hop anisotropy
     D_is = sp.diags(inv_sqrt_d, format="csr")
     A_t_off = (D_is @ A_off @ D_is).tocsr()
     A_t_sq = (A_t_off @ A_t_off).tocsr()
@@ -245,7 +245,7 @@ class StructurePreservingAMGNet(nn.Module):
     Guarantees:
     - P_theta = P_SA + zero_row_sum(Delta_P_theta) => exact partition of unity to ~1e-16.
     - S_tilde(phi) has unit diagonal and symmetric off-diagonals with row-L1-norm <= 0.85
-      => strictly SPD by Gershgorin's Circle Theorem (lambda in [0.15, 1.85]) for ALL weights phi!
+      => strictly SPD by Gershgorin's Circle Theorem (lambda in [0.15, 1.85]) for ALL weights phi
     - Symmetric 2-step Chebyshev polynomial around M_S^{-1} A => provably SPD V-cycle for PCG.
     """
 
@@ -340,7 +340,7 @@ class StructurePreservingAMGNet(nn.Module):
         row_l1.index_add_(0, a_off_row, torch.abs(v_sym))
         sigma = torch.clamp(self.gershgorin_cap / (row_l1 + 1e-12), max=1.0)
 
-        # min(sigma_i, sigma_j) preserves exact symmetry AND guarantees row L1 <= gershgorin_cap < 1!
+        # min(sigma_i, sigma_j) preserves exact symmetry AND guarantees row L1 <= gershgorin_cap < 1
         s_tilde_off = torch.minimum(sigma[a_off_row], sigma[a_off_col]) * v_sym
 
         # Scale back by D^{-1/2} on left and right: M_S^{-1} = D^{-1/2} S_tilde D^{-1/2}

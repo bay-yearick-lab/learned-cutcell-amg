@@ -1,11 +1,11 @@
-"""NVIDIA Warp GPU kernels for cut-cell sparse linear algebra and AI-AMG smoothing.
+"""NVIDIA Warp GPU kernels for cut-cell sparse linear algebra and learned AMG smoothing.
 
 Provides native `@wp.kernel` CUDA/CPU kernels with zero-copy PyTorch tensor interop:
-1. `csr_spmv_f64` — double-precision CSR sparse matrix-vector product y = A x.
-2. `fused_jacobi_smooth_f64` — fused single-pass residual + damped local smoother update
+1. `csr_spmv_f64`: double-precision CSR sparse matrix-vector product y = A x.
+2. `fused_jacobi_smooth_f64`: fused single-pass residual + damped local smoother update
    x_out[i] = x[i] + omega * w_diag[i] * (b[i] - (A x)[i]), eliminating one HBM vector round-trip.
-3. `fused_axpby_f64` — fused vector linear combination for Krylov updates.
-4. `WarpGPUOperator` & `warp_gpu_pcg_solve` — device-resident GPU two-level AI-AMG-PCG solver.
+3. `fused_axpby_f64`: fused vector linear combination for Krylov updates.
+4. `WarpGPUOperator` & `warp_gpu_pcg_solve`: device-resident GPU two-level learned-AMG PCG solver.
 """
 
 from __future__ import annotations
@@ -160,7 +160,7 @@ class WarpCSRMatrix:
 
 
 class WarpTwoLevelPreconditioner:
-    """Device-resident two-level AI-AMG V-cycle using Warp CSR/SPAI kernels + GPU Cholesky coarse solve."""
+    """Device-resident two-level learned AMG V-cycle using Warp CSR/SPAI kernels + GPU Cholesky coarse solve."""
 
     def __init__(
         self,

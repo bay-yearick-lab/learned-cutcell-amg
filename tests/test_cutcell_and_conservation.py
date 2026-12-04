@@ -60,8 +60,8 @@ def test_sliver_conditioning_relief():
 def test_mms_second_order_convergence():
     """Verify O(h^2) L2 accuracy on an embedded-boundary domain via manufactured solution."""
     # u(x, y) = sin(pi x) sin(pi y), -Delta u = 2 pi^2 sin(pi x) sin(pi y)
-    # Use full domain + oblique cut with exact Neumann flux = 0 along x = y (theta=-pi/4, offset=0)!
-    # On x - y = 0, normal is (1, -1)/sqrt(2), grad u . n = pi*(cos(pi x)sin(pi y) - sin(pi x)cos(pi y))/sqrt(2) = 0!
+    # Use full domain + oblique cut with exact Neumann flux = 0 along x = y (theta=-pi/4, offset=0)
+    # On x - y = 0, normal is (1, -1)/sqrt(2), grad u . n = pi*(cos(pi x)sin(pi y) - sin(pi x)cos(pi y))/sqrt(2) = 0
     u_ex = lambda x, y: np.sin(np.pi * x) * np.sin(np.pi * y)
     rhs_ex = lambda x, y: 2.0 * (np.pi ** 2) * np.sin(np.pi * x) * np.sin(np.pi * y)
     geom = CutGeometry("oblique", (-np.pi / 4.0, 0.0))

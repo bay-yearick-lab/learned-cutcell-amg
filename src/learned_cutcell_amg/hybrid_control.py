@@ -3,9 +3,9 @@
 1. `CutCellFNO`: lightweight 2D Fourier Neural Operator (`rfft2` -> spectral weights -> `irfft2`
    + pointwise skip connection) predicting an initial guess u_0 on cut-cell PDEs.
    Shows why standalone neural operators stall at ~1e-2 relative error and violate conservation,
-   while Hybrid FNO + AI-AMG-PCG hits 1e-10 residual and 1e-15 conservation in fewer iterations.
+   while Hybrid FNO + learned-AMG PCG hits 1e-10 residual and 1e-15 conservation in fewer iterations.
 2. `OnlineSolverController`: diagnostic + residual-history-driven solver-control policy that
-   routes each linear solve between fast Jacobi-PCG, classical SA-AMG, and learned AI-AMG,
+   routes each linear solve between fast Jacobi-PCG, classical SA-AMG, and learned AMG,
    and monitors live residual ratios r_k / r_{k-1} to escalate automatically if stalling occurs.
 """
 
@@ -191,10 +191,10 @@ class OnlineSolverController:
     1. Pre-solve routing: computes cheap O(nnz) algebraic diagnostics (diagonal spread,
        positive off-diagonal fraction from rotated anisotropy, cut-cell sliver presence).
        Routes easy isotropic problems to cheap Jacobi-PCG and stiff/anisotropic/cut problems
-       directly to Learned AI-AMG-PCG.
+       directly to learned AMG-PCG.
     2. Live residual-history guard: monitors running convergence ratio r_k / r_{k-1} over a
        window of 8 iterations; if stalling (rate > stall_threshold), escalates online to
-       Learned AI-AMG-PCG warm-started from the current iterate -> 0% solver failures.
+       learned AMG-PCG warm-started from the current iterate -> 0% solver failures.
     """
 
     def __init__(
@@ -259,7 +259,7 @@ class OnlineSolverController:
                 result=probe,
             )
 
-        # Residual-history check: escalate to Learned AI-AMG if convergence rate stalls
+        # Residual-history check: escalate to learned AMG if convergence rate stalls
         if probe.asymptotic_rate > self.stall_rate_threshold or not probe.converged:
             precond, _, _, _, _ = learned_two_level_preconditioner(
                 prob, self.amg_model, coarsen_factor=self.coarsen_factor, device="cpu"

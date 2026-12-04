@@ -3,7 +3,7 @@
 Evaluates:
 1. Convergence rate & failure rate across 25 unseen anisotropic cut-cell geometries (slivers down to 1e-5)
 2. Zero-shot mesh-size scaling (32^2 -> 128^2) & NVIDIA Warp GPU wall-clock speedup + memory footprint
-3. Hybrid FNO neural-operator warm-start + AI-AMG-PCG refinement vs standalone FNO
+3. Hybrid FNO neural-operator warm-start + learned-AMG PCG refinement vs standalone FNO
 4. JAX custom_vjp + PyTorch implicit differentiation for PDE-constrained inverse diffusivity design
 5. MMS second-order correctness & discrete flux conservation ledger (to ~1e-15)
 """
@@ -146,7 +146,7 @@ def main() -> None:
         pre_sa, _ = two_level_amg_preconditioner(prob.A, P_sa, smoother="chebyshev", nu=2)
         res_sa = pcg_solve(prob.A, prob.b, precond=pre_sa, rtol=1e-10, maxiter=500)
 
-        # Same-sparsity 2-pass SA-AMG (Chebyshev nu=2) — exact sparsity match to Learned AI-AMG!
+        # Same-sparsity 2-pass SA-AMG (Chebyshev nu=2): exact sparsity match to learned AMG
         P_sa2, _ = build_base_sa_prolongator(prob.A, P0, prob.dof_is_dirichlet, smooth_passes=smooth_passes)
         pre_sa2, _ = two_level_amg_preconditioner(prob.A, P_sa2, smoother="chebyshev", nu=2)
         res_sa2 = pcg_solve(prob.A, prob.b, precond=pre_sa2, rtol=1e-10, maxiter=500)
@@ -234,7 +234,7 @@ def main() -> None:
     print(f"  Classical UA-AMG   : mean {mean_ua:.1f} iters")
     print(f"  Classical SA-AMG   : mean {mean_sa:.1f} iters, failures={fail_sa}/25")
     print(f"  Classical 2-Pass SA: mean {mean_sa2:.1f} iters")
-    print(f"  Learned AI-AMG     : mean {mean_ai:.1f} iters, failures={fail_ai}/25 "
+    print(f"  Learned AMG        : mean {mean_ai:.1f} iters, failures={fail_ai}/25 "
           f"({100*(1 - mean_ai/mean_sa):.1f}% fewer vs SA-AMG, {100*(1 - mean_ai/mean_sa2):.1f}% fewer vs 2-Pass SA, "
           f"{100*(1 - mean_ai/mean_ua):.1f}% fewer vs UA-AMG, {mean_jac/mean_ai:.1f}x fewer vs Jacobi)")
 
@@ -329,7 +329,7 @@ def main() -> None:
         )
 
     # ------------------------------------------------------------------
-    # 4. Benchmark 3: Hybrid Neural Operator (FNO) + AI-AMG-PCG
+    # 4. Benchmark 3: Hybrid Neural Operator (FNO) + learned-AMG PCG
     # ------------------------------------------------------------------
     fno_train = [
         assemble_cutcell_problem(
@@ -357,9 +357,9 @@ def main() -> None:
     fno_standalone_l2 = float(np.linalg.norm(x0_fno - res_cold.x) / np.linalg.norm(res_cold.x))
     res_hybrid = pcg_solve(fno_test_prob.A, fno_test_prob.b, precond=pre_ai_f, x0=x0_fno, rtol=1e-10, maxiter=200)
     print(
-        f"\nHybrid FNO + AI-AMG-PCG (unseen angle/anisotropy): "
+        f"\nHybrid FNO + learned-AMG PCG (unseen angle/anisotropy): "
         f"standalone FNO rel_res={fno_standalone_rel:.2e} (L2 err={fno_standalone_l2:.2e}) | "
-        f"cold AI-AMG={res_cold.iterations} iters -> hybrid FNO+AI-AMG={res_hybrid.iterations} iters (rel_res={res_hybrid.rel_residual:.2e})"
+        f"cold learned AMG={res_cold.iterations} iters -> hybrid FNO+learned AMG={res_hybrid.iterations} iters (rel_res={res_hybrid.rel_residual:.2e})"
     )
 
     # ------------------------------------------------------------------

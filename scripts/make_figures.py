@@ -426,8 +426,11 @@ def make_hero(res: dict, model, out: Path) -> None:
 
     xr, yr = iso(1, 0, z_gap)
     label(xr, yr, "Coarse level", "16:1 aggregates\n$A_c = P_\\theta^{\\top} A P_\\theta$")
-    xm, ym = iso(1, 0, 0.5 * z_gap)
-    label(xm, ym, "Learned $P_\\theta$", "exact partition\nof unity")
+    Jr = fans[-1]
+    xf0, yf0 = iso(1, 0, 0.0)
+    ylab = 0.5 * (iso(1, 0, z_gap)[1] + yf0)
+    xm, _ = iso(h.cx[Jr], h.cy[Jr], 0.0)
+    label(xm + 0.04, ylab, "Learned $P_\\theta$", "exact partition\nof unity")
     xf, yf = iso(1, 0, 0.0)
     label(xf, yf, "Fine level", "cut-cell $Q_1$, $\\gamma = 50$\nslivers to $10^{-5}$")
 
@@ -442,10 +445,11 @@ def make_hero(res: dict, model, out: Path) -> None:
 
     summ = res["unseen_25_summary"]
     big = res["mesh_scaling"][-1]
+    rho = cycle_data(model)["rho"]
     stats = [
-        (f"{summ['pct_reduction_vs_sa']:.0f}%", "fewer PCG iterations\nthan smoothed aggregation"),
-        (f"{25 - summ['failures_ai']}/25", "unseen geometries solved,\nslivers to $10^{-5}$"),
-        (f"{big['ai_gpu_ms']:.0f} ms", f"GPU solve, {big['n_dof']:,} unknowns,\nrelative residual $10^{{-10}}$"),
+        (f"{summ['pct_reduction_vs_sa2']:.0f}%", "fewer PCG iterations than\nsame-sparsity smoothed aggregation"),
+        (f"{rho['ai']:.2f}", f"two-level convergence factor\n(smoothed aggregation {rho['sa']:.2f})"),
+        (f"{big['ai_gpu_ms']:.0f} ms", f"GPU solve phase, {big['n_dof']:,}\nunknowns, residual $10^{{-10}}$"),
     ]
     for k, (num, lab) in enumerate(stats):
         xs = x0 + k * 2.6
@@ -480,8 +484,13 @@ def panel_field(ax, prob, u, vmax, res=360, cmap=None):
         sp_.set_linewidth(0.8)
 
 
-def make_cycle(model, out: Path) -> None:
-    set_style()
+_CYCLE: dict = {}
+
+
+def cycle_data(model) -> dict:
+    """Stationary two-level iteration, smoothed aggregation vs learned, on the Figure 1 problem."""
+    if _CYCLE:
+        return _CYCLE
     geom = CutGeometry("ellipse", (0.52, 0.48, 0.24, 0.13, 0.62))
     prob = assemble_cutcell_problem(nx=48, geometry=geom, anisotropy=50.0, angle=0.78, force_sliver_alpha=1e-5)
     h = build_hierarchy(prob, model)
@@ -510,6 +519,14 @@ def make_cycle(model, out: Path) -> None:
             if k in snaps:
                 fields[name][k] = e.copy()
     rho = {k: (v[-1] / v[-5]) ** 0.25 for k, v in hist.items()}
+    _CYCLE.update(prob=prob, hist=hist, fields=fields, rho=rho, snaps=snaps, n_cyc=n_cyc)
+    return _CYCLE
+
+
+def make_cycle(model, out: Path):
+    set_style()
+    d = cycle_data(model)
+    prob, hist, fields, rho, snaps, n_cyc = (d[k] for k in ("prob", "hist", "fields", "rho", "snaps", "n_cyc"))
 
     fig = plt.figure(figsize=(13.2, 5.0), dpi=200)
     gs = fig.add_gridspec(2, 5, width_ratios=[0.2, 1, 1, 1, 1], wspace=0.08, hspace=0.12,
@@ -551,7 +568,8 @@ def make_cycle(model, out: Path) -> None:
     fig.text(0.695, 0.80 + 0.012, f"Error after {n_cyc} cycles: {gap:,.0f}\u00d7 smaller", fontsize=11.5,
              fontweight="bold", color=INK, ha="left", va="bottom")
 
-    fig.text(0.012, 0.95, "One error, two hierarchies", fontsize=14, fontweight="bold", color=INK, ha="left", va="center")
+    fig.text(0.62, 0.012, "colour scale shared within each column", fontsize=8.5, color=FAINT, ha="right", va="bottom")
+    fig.text(0.012, 0.95, "Two-level iteration on an anisotropic cut-cell problem", fontsize=14, fontweight="bold", color=INK, ha="left", va="center")
     fig.text(0.012, 0.895, "Stationary two-level iteration, cut-cell ellipse, anisotropy ratio 50 rotated 45°, slivers to "
              "$\\alpha = 10^{-5}$, 48$^2$ grid unseen in training. Same initial error and the same 16:1 aggregates in both rows.",
              fontsize=10, color=MUTED, ha="left", va="center")
@@ -606,8 +624,7 @@ def make_operators(model, out: Path) -> None:
     ax.set_ylim(0, 1)
     ax.set_aspect("equal")
     ax.axis("off")
-    ax.text(0.0, -0.045, "orange: cut cells by volume fraction (log)   dots: coarse unknowns",
-            transform=ax.transAxes, fontsize=8.4, color=MUTED, va="top")
+    foot_a = "orange: cut cells, darker = smaller volume fraction   dots: coarse unknowns"
 
     # (b) coarse basis function, classical vs learned
     J = int(np.argmin((h.cx - 0.27) ** 2 + (h.cy - 0.69) ** 2))
@@ -676,13 +693,14 @@ def make_operators(model, out: Path) -> None:
     axs.set_ylim(-0.55, 3.6)
     axs.set_aspect("equal")
     axs.axis("off")
-    axs.text(0.0, -0.045, "spectrum of $\\tilde S$ in [0.15, 1.85] for any input:\nSPD by construction",
-             transform=axs.transAxes, fontsize=8.4, color=MUTED, va="top")
+    foot_c = "spectrum of $\\tilde S$ in [0.15, 1.85] for any input"
 
     for a_, t_ in [(ax, "a   Cut cells and 16:1 aggregates"), (axb_first, "b   One coarse basis function $\\phi_J$"),
-                   (axs, "c   Learned smoother row $\\tilde S_{i\\cdot}$")]:
+                   (axs, "c   Learned smoother weights $\\tilde S_{ij}$")]:
         fig.text(a_.get_position().x0, 0.80, t_, fontsize=11.5, fontweight="bold", color=INK, ha="left", va="bottom")
-    fig.text(0.012, 0.95, "What the network learns", fontsize=14, fontweight="bold", color=INK, ha="left", va="center")
+    for a_, t_ in [(ax, foot_a), (axs, foot_c)]:
+        fig.text(a_.get_position().x0, 0.035, t_, fontsize=8.4, color=MUTED, ha="left", va="center")
+    fig.text(0.012, 0.95, "Learned operators on a cut-cell ellipse", fontsize=14, fontweight="bold", color=INK, ha="left", va="center")
     fig.text(0.012, 0.895, "Cut-cell ellipse, anisotropy ratio 50 rotated 45°, 28$^2$ grid. The learned basis function stretches "
              "along the strong axis and wraps the boundary; the smoother couples neighbours along that axis.",
              fontsize=10, color=MUTED, ha="left", va="center")
@@ -740,7 +758,7 @@ def make_robustness(res: dict, out: Path) -> None:
     ax.text(48.2, -1.75, "learned", fontsize=9.5, color=INK, va="center")
     ax.scatter([60.5], [-1.75], s=34, color=AMBER, edgecolor="white", lw=1.2, clip_on=False)
     ax.text(62.2, -1.75, "smoothed aggregation", fontsize=9.5, color=INK, va="center")
-    panel_title(fig, ax, f"Wins 25 of 25: mean {summ['mean_ai_iters']:.1f} vs {summ['mean_sa_iters']:.1f} iterations", 0.765)
+    panel_title(fig, ax, "Iterations per geometry, grouped by anisotropy ratio", 0.765)
 
     ax2 = fig.add_subplot(gs[0, 1])
     row = res["mesh_scaling"][-1]
@@ -750,20 +768,21 @@ def make_robustness(res: dict, out: Path) -> None:
         hst = np.asarray(row[key])[:48]
         ax2.semilogy(np.arange(len(hst)), hst, color=col, lw=lw, ls=ls)
     ax2.axhline(1e-10, color=FAINT, lw=0.9, ls=(0, (4, 3)))
+    ax2.text(47, 1.6e-10, "tolerance", fontsize=8.5, color=FAINT, ha="right", va="bottom")
     ax2.set_xlim(0, 47)
     ax2.set_ylim(3e-12, 60)
     ax2.set_xlabel("PCG iteration", color=MUTED)
-    ax2.set_ylabel("relative residual", color=MUTED)
+    ax2.set_ylabel("relative residual  $\\|r\\|_2 / \\|b\\|_2$", color=MUTED)
     end_label(ax2, row["ai_iters"], row["hist_ai"][-1], f"learned  {row['ai_iters']} it", dx=-8, dy=-12, ha="right", va="top")
     end_label(ax2, row["sa_iters"], row["hist_sa"][-1], f"smoothed aggregation  {row['sa_iters']} it", dx=-8, dy=-10,
               ha="right", va="top")
-    end_label(ax2, 46, row["hist_jac"][46], f"Jacobi, still at {row['hist_jac'][46]:.1f} ({row['jacobi_iters']:,} it to converge)",
-              dy=7, ha="right", va="bottom")
+    end_label(ax2, 44, row["hist_jac"][44], f"Jacobi: {row['jacobi_iters']:,} it to converge",
+              dy=-8, ha="right", va="top")
     panel_title(fig, ax2, f"Zero-shot at {row['n_dof']:,} unknowns ({row['nx']}$^2$ grid)", 0.765)
 
-    header(fig, "Robust on geometries it has never seen",
+    header(fig, "25 unseen cut geometries",
            "25 unseen cut geometries (ellipses, oblique lines, wavy walls), anisotropy ratio 1 to 100, sliver cells to "
-           "$\\alpha = 10^{-5}$. Trained for 31 s on eleven 24$^2$ to 28$^2$ grids. Zero failures.")
+           "$\\alpha = 10^{-5}$. Trained for 31 s on eleven 24$^2$ to 28$^2$ grids.")
     fig.savefig(out, dpi=200)
     plt.close(fig)
 
@@ -797,26 +816,27 @@ def make_scaling(res: dict, out: Path) -> None:
     ax.set_xlabel("active unknowns", color=MUTED)
     ax.set_ylabel("PCG iterations", color=MUTED)
     kfmt(ax)
-    panel_title(fig, ax, "Iteration count stays flat as the mesh grows", 0.765)
+    panel_title(fig, ax, "15 to 22 iterations over a 21x larger mesh", 0.765)
 
     ax2 = fig.add_subplot(gs[0, 1])
     for key, col, lw, ls, name in [("jacobi_cpu_ms", GRAY, 1.8, (0, (2, 2)), "Jacobi, CPU"),
+                                   ("jacobi_gpu_ms", GRAY, 2.2, "-", "Jacobi, GPU"),
                                    ("sa_cpu_ms", AMBER, 2.2, "-", "smoothed aggregation, CPU"),
                                    ("ai_cpu_ms", TEAL, 1.8, (0, (4, 2.5)), "learned, CPU"),
                                    ("ai_gpu_ms", TEAL, 2.6, "-", "learned, GPU (Warp)")]:
         v = np.array([r[key] for r in rows])
         ax2.plot(n, v, color=col, lw=lw, ls=ls, marker="o", ms=5, mfc="white", mew=1.5)
         end_label(ax2, n[-1], v[-1], f"{name}  {v[-1]:.0f} ms", dx=8,
-                  dy={"ai_cpu_ms": -3, "sa_cpu_ms": 6}.get(key, 0))
+                  dy={"ai_cpu_ms": -12, "sa_cpu_ms": 10, "jacobi_gpu_ms": 0}.get(key, 0))
     ax2.set_xscale("log")
     ax2.set_yscale("log")
     ax2.set_xlabel("active unknowns", color=MUTED)
-    ax2.set_ylabel("end-to-end solve time (ms)", color=MUTED)
+    ax2.set_ylabel("solve phase (ms), setup excluded", color=MUTED)
     kfmt(ax2)
     big = rows[-1]
-    panel_title(fig, ax2, f"{big['speedup_vs_cpu_sa']:.1f}x faster than CPU smoothed aggregation at 46k", 0.765)
+    panel_title(fig, ax2, f"CPU vs CPU: {big['sa_cpu_ms'] / big['ai_cpu_ms']:.1f}x faster than SA; Warp GPU: {big['ai_gpu_ms']:.0f} ms", 0.765)
 
-    header(fig, "Trained on 24$^2$ grids, deployed on 224$^2$",
+    header(fig, "Zero-shot mesh scaling: trained on 24$^2$ to 28$^2$, tested to 224$^2$",
            "Same learned network, no retraining. FP64, single RTX 5060 Ti; GPU path is NVIDIA Warp CSR kernels "
            f"with zero-copy PyTorch interop, {big['gpu_mem_mb']:.0f} MB at {big['n_dof']:,} unknowns.")
     fig.savefig(out, dpi=200)
@@ -838,7 +858,7 @@ def make_inverse(res: dict, out: Path) -> None:
                           bottom=0.12)
     t = np.linspace(0, 2 * np.pi, 200)
     for c, (arr, ttl) in enumerate([(K_true, "Ground-truth $\\kappa(x)$"),
-                                    (K_rec, f"Recovered, state error {inv['rel_l2_state_error']:.1e}")]):
+                                    (K_rec, f"Recovered: diffusivity error {100 * inv['rel_l2_kappa_error']:.0f}%, state error {inv['rel_l2_state_error']:.1e}")]):
         ax = fig.add_subplot(gs[0, c])
         im = ax.imshow(arr, origin="lower", extent=[0, 1, 0, 1], cmap=CMAP_SLATE, vmin=vmin, vmax=vmax,
                        interpolation="nearest")
@@ -859,14 +879,14 @@ def make_inverse(res: dict, out: Path) -> None:
 
     ax3 = fig.add_subplot(gs[0, 3])
     pos = ax3.get_position()
-    ax3.set_position([pos.x0 + 0.06, pos.y0, pos.width - 0.06, pos.height])
+    ax3.set_position([pos.x0 + 0.10, pos.y0, pos.width - 0.10, pos.height])
     L = np.asarray(inv["loss_history"])
     ax3.semilogy(np.arange(1, len(L) + 1), L, color=TEAL, lw=2.0)
     ax3.set_xlabel("Adam step", color=MUTED)
     ax3.set_ylabel("misfit objective", color=MUTED)
     ax3.set_xlim(0, len(L) + 1)
     panel_title(fig, ax3, f"80 steps in {inv['wall_time_s']:.2f} s on GPU", 0.765)
-    header(fig, "Differentiable solves: adjoints instead of unrolling",
+    header(fig, "Adjoint-based inverse problem on a cut domain",
            f"Recover {inv['n_elem']} cell diffusivities on a cut domain. jax.custom_vjp backward pass solves "
            f"$A^{{\\top}}\\lambda = \\partial L / \\partial u$ in O(1) memory; gradient matches finite differences to "
            f"{inv['implicit_grad_rel_err']:.1e}.".replace("e-0", "e-"))
@@ -917,7 +937,7 @@ def make_conditioning(res: dict, out: Path) -> None:
     panel_title(fig, ax2, "Second-order convergence with slivers present", 0.765)
 
     orders = ", ".join(f"{o:.2f}" for o in mms["orders"])
-    header(fig, "Accuracy and conditioning survive the small-cell problem",
+    header(fig, "The small-cell problem",
            f"Polynomial-preserving cell aggregation $E$: conditioning independent of the smallest cut cell, manufactured-solution "
            f"$L^2$ orders {orders}, discrete flux conservation to $10^{{-16}}$.")
     fig.savefig(out, dpi=200)

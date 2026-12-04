@@ -545,7 +545,7 @@ def assemble_cutcell_problem(
     if dirichlet_bc in ("outer", "mms"):
         dof_is_dirichlet = on_outer
         g_bc = u_exact if (dirichlet_bc == "mms" and u_exact is not None) else np.zeros(n_dof)
-        # Symmetric Dirichlet lifting: preserve SPD structure cleanly!
+        # Symmetric Dirichlet lifting: preserve SPD structure cleanly
         A_sys, b_agg = _apply_symmetric_dirichlet(A_sys, b_agg, dof_is_dirichlet, g_bc)
         # Same on raw system for apples-to-apples conditioning comparison
         g_raw = (

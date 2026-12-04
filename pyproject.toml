@@ -25,6 +25,9 @@ dependencies = [
 dev = [
   "pytest>=8.0",
 ]
+baselines = [
+  "pyamg>=5.0",
+]
 
 [tool.setuptools.packages.find]
 where = ["src"]

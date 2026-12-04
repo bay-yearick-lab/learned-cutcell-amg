@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "learned-cutcell-amg"
 version = "0.1.0"
-description = "Structure-preserving AI-guided algebraic multigrid, solver-in-the-loop learned coarse spaces, JAX/PyTorch implicit differentiation, and NVIDIA Warp GPU kernels for cut-cell PDE solvers"
+description = "Structure-preserving learned algebraic multigrid for cut-cell PDEs, with NVIDIA Warp GPU kernels and JAX/PyTorch adjoints"
 readme = "README.md"
 license = "MIT"
 authors = [

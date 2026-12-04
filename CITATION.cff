@@ -1,0 +1,17 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+title: "Learned Cut-Cell AMG: structure-preserving learned algebraic multigrid for embedded-boundary PDEs"
+authors:
+  - family-names: Bay
+    given-names: Yong Yi
+license: MIT
+version: 0.1.0
+date-released: 2026-12-04
+repository-code: "https://github.com/bay-yearick-lab/learned-cutcell-amg"
+keywords:
+  - algebraic-multigrid
+  - cut-cell
+  - preconditioned-conjugate-gradient
+  - scientific-machine-learning
+  - nvidia-warp
+  - differentiable-programming

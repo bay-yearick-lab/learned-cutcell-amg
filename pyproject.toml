@@ -1,0 +1,34 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "learned-cutcell-amg"
+version = "0.1.0"
+description = "Structure-preserving AI-guided algebraic multigrid, solver-in-the-loop learned coarse spaces, JAX/PyTorch implicit differentiation, and NVIDIA Warp GPU kernels for cut-cell PDE solvers"
+readme = "README.md"
+license = "MIT"
+authors = [
+  { name = "Yong Yi Bay", email = "yongyibay@gmail.com" },
+]
+requires-python = ">=3.10,<3.14"
+dependencies = [
+  "numpy>=1.26",
+  "scipy>=1.13",
+  "matplotlib>=3.8",
+  "torch>=2.5",
+  "jax>=0.4.35",
+  "warp-lang>=1.5",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=8.0",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"

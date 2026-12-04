@@ -4,19 +4,21 @@
 
 # Learned Cut-Cell AMG
 
+[![tests](https://github.com/bay-yearick-lab/learned-cutcell-amg/actions/workflows/tests.yml/badge.svg)](https://github.com/bay-yearick-lab/learned-cutcell-amg/actions/workflows/tests.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-1B2A41.svg)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-1B2A41.svg)](pyproject.toml)
 [![GPU: NVIDIA Warp](https://img.shields.io/badge/GPU-NVIDIA%20Warp-0F9D8A.svg)](src/learned_cutcell_amg/warp_kernels.py)
 [![Autodiff: JAX | PyTorch](https://img.shields.io/badge/adjoints-JAX%20%7C%20PyTorch-3D5A80.svg)](src/learned_cutcell_amg/implicit_diff.py)
 
-A learned two-level algebraic multigrid preconditioner for elliptic PDEs on cut-cell (embedded-boundary) meshes. A graph network predicts the prolongator $P_\theta$ and a sparse approximate inverse smoother, and both run inside preconditioned conjugate gradient. Symmetry, partition of unity, a provably SPD smoother and discrete conservation hold exactly by construction, so the network changes how fast conjugate gradient converges without breaking the properties it relies on. The GPU path is written in NVIDIA Warp, and adjoint solves in JAX and PyTorch make the whole solver differentiable.
+A learned two-level algebraic multigrid preconditioner for elliptic PDEs on cut-cell (embedded-boundary) meshes. Two small per-edge networks, applied to local features of the matrix graph, predict the prolongator $P_\theta$ and a sparse approximate inverse smoother, and both run inside preconditioned conjugate gradient. Symmetry, partition of unity, a provably SPD smoother and discrete conservation hold exactly by construction, so the network changes how fast conjugate gradient converges without breaking the properties it relies on. The GPU path is written in NVIDIA Warp, and adjoint solves in JAX and PyTorch make the whole solver differentiable.
 
 Yong Yi Bay
 
 | Measured | Result |
 | --- | --- |
 | PCG iterations on 25 unseen cut geometries, anisotropy ratio 1 to 100 | **19.3 vs 35.0** for smoothed aggregation on the same sparsity pattern (**45% fewer**; standard SA: 36.1), better on all 25 |
-| Zero-shot mesh scaling: trained on $24^2$ to $28^2$, tested on $224^2$ (46,478 unknowns) | **22 vs 38** iterations for same-sparsity SA (standard SA: 43), no retraining |
+| External baseline: [PyAMG](https://github.com/pyamg/pyamg) 5.4.1 on the same 25 geometries | **19.3 vs 25.5** for default PyAMG smoothed aggregation (fewer on 20 of 25). **Tuned PyAMG is better: 14.1**, fewer than learned on all 25 ([comparison](#comparison-with-pyamg)) |
+| Zero-shot mesh scaling: trained on $24^2$ to $28^2$, tested on $224^2$ (46,478 unknowns) | **22 vs 38** iterations for same-sparsity SA (standard SA: 43; PyAMG default: 38; tuned PyAMG: 20), no retraining |
 | Two-level convergence factor, anisotropy ratio 50, slivers to $\alpha = 10^{-5}$ | **0.52 vs 0.86** per cycle |
 | Solve phase at 46,478 unknowns, FP64 | NVIDIA Warp GPU: **35 ms, 85 MB**, GPU/CPU parity $1.1 \times 10^{-15}$; CPU vs CPU: 70 ms vs 93 ms for SA (1.3x) |
 | Small-cell problem | mass-matrix condition number **63.6** at $\alpha = 10^{-5}$ (unaggregated: $6.0 \times 10^{9}$) |
@@ -26,7 +28,7 @@ Yong Yi Bay
 
 When an embedded boundary cuts a Cartesian grid and the diffusion is strongly anisotropic, smoothed-aggregation AMG (SA-AMG) loses its efficiency for two reasons. Its prolongator is smoothed with a single global damping parameter, so coarse basis functions spread isotropically and ignore the boundary. And point smoothers that run well on a GPU cannot relax the strong couplings along the anisotropy axis. Cut cells add a third problem: sliver cells with volume fraction near zero make the system arbitrarily ill-conditioned.
 
-The method handles all three inside one two-level preconditioner. Polynomial-preserving cell aggregation removes the slivers before the solver sees them. A rotation-invariant graph network corrects the SA prolongator locally, on a fixed sparsity pattern, with an exact projection that keeps the partition of unity. A second network predicts a symmetric sparse approximate inverse smoother whose spectrum is bounded by a Gershgorin argument for every input. The network is trained with the solver in the loop on eleven small grids (31 s) and evaluated on geometries, anisotropy angles, sliver sizes and mesh sizes it never saw.
+The method handles all three inside one two-level preconditioner. Polynomial-preserving cell aggregation removes the slivers before the solver sees them. A per-edge network on rotation-invariant features corrects the SA prolongator locally, on a fixed sparsity pattern, with an exact projection that keeps the partition of unity. A second network predicts a symmetric sparse approximate inverse smoother whose spectrum is bounded by a Gershgorin argument for every input. The network is trained with the solver in the loop on eleven small grids (31 s) and evaluated on geometries, anisotropy angles, sliver sizes and mesh sizes it never saw.
 
 ## Results
 
@@ -89,23 +91,80 @@ Which learned component does the work? PCG iterations to $10^{-10}$ on the $224^
 
 At equal sparsity the learned prolongator removes 11 of the 16 saved iterations. The learned smoother saves 2 to 3 iterations on an SA hierarchy and 5 on the learned one, so the two components are trained to work together. The $96^2$ grid shows the same pattern (34, 26, 19).
 
+### Comparison with PyAMG
+
+The SA baselines above are this repo's own two-level code. [`scripts/pyamg_baseline.py`](scripts/pyamg_baseline.py) runs PyAMG 5.4.1 `smoothed_aggregation_solver` as a V-cycle preconditioner on the same problems, with the same PCG and the same stopping test ($x_0 = 0$, $\lVert r \rVert_2 / \lVert b \rVert_2 \le 10^{-10}$). It sweeps 30 configurations:
+
+- strength of connection: symmetric with $\theta \in \{0, 0.1, 0.25, 0.5\}$, or evolution;
+- smoother: symmetric Gauss-Seidel, Jacobi, or degree-3 Chebyshev;
+- prolongator smoothing: Jacobi or energy minimization.
+
+"Tuned" is the configuration with the fewest mean iterations on the 25 geometries. It is selected on the test set itself, which favours PyAMG. CPU times are single-threaded; the learned setup runs its network inference on the GPU. All numbers are in [`results/pyamg_baseline.json`](results/pyamg_baseline.json).
+
+| Preconditioner | 25 geometries: mean iterations | Operator complexity | $224^2$: iterations | Setup (ms) | CPU solve (ms) | Levels |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Learned (this repo) | 19.3 | 1.15 | 22 | 498 | 59 | 2 |
+| SA, same sparsity (this repo) | 35.0 | 1.15 | 38 | 110 | 68 | 2 |
+| PyAMG, default settings | 25.5 | 1.13 | 38 | 38 | 112 | 5 |
+| PyAMG tuned: evolution strength, energy-min interpolation, symmetric Gauss-Seidel | **14.1** | 1.29 | **20** | 121 | 72 | 6 |
+| PyAMG tuned, two levels | **13.0** | 1.24 | **18** | 67 | 58 | 2 |
+| PyAMG tuned, two levels, this repo's 16:1 aggregates | 25.1 | 1.06 | 28 | 61 | 69 | 2 |
+| PyAMG tuned, Chebyshev smoother instead of Gauss-Seidel | 17.7 | 1.29 | 27 | 145 | 71 | 6 |
+
+PyAMG closes the gap and overtakes the learned method.
+
+- **Default PyAMG.** The learned hierarchy needs fewer iterations on the 20 anisotropic geometries. Default PyAMG wins on the 5 isotropic ones (9 to 11 iterations against 12).
+- **Tuned PyAMG.** Fewer iterations than the learned hierarchy on all 25 geometries, and at $224^2$ 18 to 20 iterations against 22. Its setup is 4 to 7 times cheaper, and its CPU solve time is about the same.
+- **Where the learned prolongator still wins.** On the same 16:1 aggregates and two levels (3,018 coarse unknowns at $224^2$), tuned PyAMG needs 25.1 and 28 iterations against 19.3 and 22, so on fixed aggregates the learned interpolation beats energy minimization. PyAMG's own aggregation is finer, though (5,349 coarse unknowns at $224^2$), and that more than makes up the difference.
+- **GPU-parallel smoothers.** Symmetric Gauss-Seidel is sequential, so it is not a fair stand-in for a GPU smoother. With Chebyshev instead, tuned PyAMG needs 17.7 iterations on the 25 geometries: the learned hierarchy needs fewer on 11 of them. At $224^2$ it needs 26 to 27 against 22.
+
+The fair GPU comparison is AmgX, which has not been run yet.
+
 ## Method
 
 - **Polynomial-preserving cell aggregation.** Cut-cell $Q_1$ elements are assembled with polygon-clipped quadrature. Nodes that only touch sliver cells are tied to well-posed root nodes by bilinear extrapolation $E$, and the solver works with $A = E^\top A_{\mathrm{raw}} E$ and $M = E^\top M_{\mathrm{raw}} E$. This keeps linear fields exact, so second-order accuracy and discrete conservation survive.
-- **Structure-preserving prolongator.** $P_\theta = P_{\mathrm{SA}} + \Delta P_\theta$ on the fixed 2-hop sparsity pattern of two-pass SA. Edge features are rotation invariant. An exact zero-row-sum projection on non-Dirichlet rows gives $P_\theta \mathbf{1} = \mathbf{1}$, so the Galerkin coarse operator $A_c = P_\theta^\top A P_\theta$ is symmetric for every network output and SPD whenever $P_\theta$ has full column rank, which the GPU coarse Cholesky factorization confirms at setup.
+- **Structure-preserving prolongator.** $P_\theta = P_{\mathrm{SA}} + \Delta P_\theta$ on the fixed 2-hop sparsity pattern of two-pass SA. Each entry is predicted by an MLP from 11 rotation-invariant features of its edge and endpoints; there is no message passing, so the receptive field is the 2-hop pattern itself. An exact zero-row-sum projection on non-Dirichlet rows gives $P_\theta \mathbf{1} = \mathbf{1}$, so the Galerkin coarse operator $A_c = P_\theta^\top A P_\theta$ is symmetric for every network output and SPD whenever $P_\theta$ has full column rank, which the GPU coarse Cholesky factorization confirms at setup.
 - **SPD sparse approximate inverse smoother.** On the sparsity of $A$, a symmetric edge network predicts $M_S^{-1} = D^{-1/2} \tilde S D^{-1/2}$ with $\tilde S_{ii} = 1$ and $\tilde S_{ij} = \min(\sigma_i, \sigma_j) v_{ij}$, scaled so each off-diagonal row sum is at most 0.85. By Gershgorin, $\lambda(\tilde S) \in [0.15, 1.85]$ for all parameters, so the smoother is SPD by construction. Applying it costs one CSR SpMV; two Chebyshev-weighted steps are used before and after the coarse correction.
 - **Solver-in-the-loop training.** The loss is the $A$-norm error reduction after three unrolled two-level cycles on batches of random vectors, differentiated end to end on the GPU.
 - **Differentiable solves.** `jax.custom_vjp` (under `jax.jit`) and a PyTorch `autograd.Function` replace backpropagation through iterations with one adjoint solve.
+
+## Related work
+
+- **Greenfeld, Galun, Basri, Yavneh and Kimmel, [Learning to Optimize Multigrid PDE Solvers](https://proceedings.mlr.press/v97/greenfeld19a.html), ICML 2019.** Learns geometric-multigrid prolongators for structured 2D diffusion stencils with an unsupervised loss on the two-grid cycle. This repo uses the same idea of training through the cycle, but on unstructured algebraic aggregates and cut cells.
+- **Luz, Galun, Maron, Basri and Yavneh, [Learning Algebraic Multigrid Using Graph Neural Networks](https://proceedings.mlr.press/v119/luz20a.html), ICML 2020.** The closest prior work: a message-passing GNN predicts the nonzeros of the prolongator on the sparsity pattern of classical AMG, trained without reference solutions on a two-grid objective. The model here is simpler (per-edge MLPs, no message passing) and differs in what it guarantees, listed below.
+- **Taghibakhshi, MacLachlan, Olson and West, [Optimization-Based Algebraic Multigrid Coarsening Using Reinforcement Learning](https://arxiv.org/abs/2106.01854), NeurIPS 2021.** Learns the coarse-grid selection with reinforcement learning: a graph-convolutional agent trained on small planar graphs, then applied to larger unstructured ones. That is complementary to this repo, which keeps fixed geometric 4x4 aggregates and learns only the interpolation weights and the smoother.
+- **Learned smoothers and preconditioners.** Huang, Li and Xi, [Learning Optimal Multigrid Smoothers via Neural Networks](https://doi.org/10.1137/21M1430030), SIAM J. Sci. Comput. 45(3), 2023, learn convolutional smoothers for stencils such as the rotated anisotropic Laplacian. Li, Chen, Du and Matusik, [Learning Preconditioners for Conjugate Gradient PDE Solvers](https://proceedings.mlr.press/v202/li23e.html), ICML 2023, predict an SPD-by-construction factorized preconditioner with a GNN. The learned smoother here is a symmetric SPAI on the sparsity of $A$, applied with one SpMV.
+
+What this repo adds, relative to that work:
+
+1. **Structure preserved for every network output, not only after training.** An exact zero-row-sum projection gives $P_\theta \mathbf{1} = \mathbf{1}$ to round-off. The Galerkin operator $P_\theta^\top A P_\theta$ is symmetric, and the smoother is SPD by a Gershgorin bound, so the cycle is a valid SPD preconditioner for CG even for an untrained or badly trained network.
+2. **Cut-cell slivers.** Polynomial-preserving aggregation of small cells before the solver sees them (cut-cell volume fractions down to $10^{-5}$). None of the papers above treats embedded-boundary slivers.
+3. **Zero-shot mesh transfer** from $24^2$-$28^2$ training grids to $224^2$ with no retraining. See [Comparison with PyAMG](#comparison-with-pyamg) for how this compares with a tuned classical solver.
+4. **An NVIDIA Warp GPU solve path** with zero-copy PyTorch interop, and implicit adjoints in JAX and PyTorch.
+
+The method is not new in kind: it is a learned correction to smoothed aggregation, close in spirit to Luz et al. The contribution is the guarantees and the cut-cell setting, not a new learning architecture.
+
+## Limitations and next steps
+
+- **2D only.** All results are on 2D $Q_1$ cut-cell problems.
+- **Two levels.** The hierarchy is two-level with a direct coarse solve (dense Cholesky on the GPU, sparse LU on the CPU). At $224^2$ the coarse problem has 3,018 unknowns, which is fine, but this does not scale to large 3D problems without recursion.
+- **Setup cost.** Graph-feature extraction runs in SciPy on the CPU and dominates setup: at $224^2$ the learned setup takes 456 ms against 84 ms for SA, and 392 ms of the 456 is feature extraction. Setup pays off only when one operator is reused across many right-hand sides.
+- **Tuned classical AMG is stronger.** With evolution-measure strength, energy-minimization interpolation and symmetric Gauss-Seidel, PyAMG needs 14.1 mean iterations against 19.3, and fewer on all 25 unseen geometries (see [Comparison with PyAMG](#comparison-with-pyamg)). The learned method wins against SA on the same fixed aggregates, and against default PyAMG on anisotropic problems.
+- **One consumer GPU.** All timings are from one RTX 5060 Ti in FP64, and the GPU timings are for the solve phase only.
+- **No AmgX comparison yet.** The GPU solve is compared with CPU SciPy and PyAMG, not with a GPU AMG library.
+
+Next steps: recursive multilevel hierarchy with the learned components applied per level; 3D cut cells; feature extraction as Warp kernels, so setup stays on the GPU; learning on top of energy-minimization interpolation and evolution strength rather than plain SA; and an AmgX baseline on the same GPU.
 
 ## Reproducing
 
 ```bash
 uv venv --python 3.12 .venv
-uv pip install --python .venv/bin/python -e ".[dev]"
-make test        # 14 tests: conservation, MMS order, partition of unity, SPD smoother, FD gradients, Warp parity
+uv pip install --python .venv/bin/python -e ".[dev,baselines]"
+make test        # 16 tests: conservation, MMS order, partition of unity, SPD smoother, FD gradients, Warp parity, PyAMG smoke test
 make verify      # end-to-end check, under ten seconds on one GPU
 make benchmark   # retrains (31 s) and writes results/benchmark_results.json
 make ablation    # setup timings and prolongator/smoother ablation, results/setup_and_ablation.json
+make pyamg       # PyAMG baseline (needs the [baselines] extra), results/pyamg_baseline.json
 make figures     # regenerates every figure in assets/ from the model and results
 ```
 
@@ -134,7 +193,7 @@ All verification checks passed in 6.0 s.
 | Warp CSR SpMV, residual, smoother and PCG kernels | [`warp_kernels.py`](src/learned_cutcell_amg/warp_kernels.py) |
 | Adjoint solves in JAX and PyTorch | [`implicit_diff.py`](src/learned_cutcell_amg/implicit_diff.py) |
 | Fourier neural operator warm start, residual-history solver controller | [`hybrid_control.py`](src/learned_cutcell_amg/hybrid_control.py) |
-| Benchmark, verification, figures | [`scripts/`](scripts/) |
+| Benchmark, PyAMG baseline, verification, figures | [`scripts/`](scripts/) |
 | Numerical validation tests | [`tests/`](tests/) |
 
 ## Citation

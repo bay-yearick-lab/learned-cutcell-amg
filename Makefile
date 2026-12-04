@@ -1,6 +1,6 @@
 PYTHON ?= .venv/bin/python
 
-.PHONY: test verify benchmark ablation figures all
+.PHONY: test verify benchmark ablation pyamg figures all
 
 test:
 	PYTHONPATH=src $(PYTHON) -m pytest
@@ -13,6 +13,9 @@ benchmark:
 
 ablation:
 	PYTHONPATH=src $(PYTHON) scripts/setup_and_ablation.py
+
+pyamg:
+	PYTHONPATH=src $(PYTHON) scripts/pyamg_baseline.py
 
 figures:
 	PYTHONPATH=src $(PYTHON) scripts/make_figures.py

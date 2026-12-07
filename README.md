@@ -120,6 +120,22 @@ PyAMG closes the gap and overtakes the learned method.
 
 The fair GPU comparison is AmgX, which has not been run yet.
 
+### Multilevel solve on `warp.optim.linear` (preview)
+
+[`warp_multigrid.py`](src/learned_cutcell_amg/warp_multigrid.py) removes the dense coarse solve. Level 0 keeps the learned prolongator and the learned smoother; below it, the repo's geometric aggregation recurses (2x2 blocks of aggregates, one SA smoothing pass) down to at most 1,000 unknowns, and every coarse level is smoothed with `warp.optim.linear.Chebyshev` (degree 2, `lower_fraction=0.1`). The V-cycle is a `warp.optim.linear.LinearOperator` passed to `warp.optim.linear.cg`, which captures the whole solve in one CUDA graph with a device-side stopping test. [`scripts/warp_multilevel.py`](scripts/warp_multilevel.py) writes [`results/warp_multilevel.json`](results/warp_multilevel.json). Same problem as above, FP64, $x_0 = 0$, $\lVert r \rVert_2 / \lVert b \rVert_2 \le 10^{-10}$, solve phase only:
+
+| Grid | Unknowns | Two-level, `warp_kernels.py` | Multilevel, `warp.optim.linear` | Levels |
+| ---: | ---: | ---: | ---: | ---: |
+| 224² | 46,478 | 24&nbsp;(35.6 ms)* | 23&nbsp;(8.8 ms) | 3 |
+| 448² | 184,701 | 28&nbsp;(311.2 ms) | 26&nbsp;(30.8 ms) | 4 |
+| 1024² | 961,411 | does not fit: dense coarse factor of 29 GB | 29&nbsp;(127.9 ms) | 6 |
+
+\* The existing path tests convergence every 4 iterations, so it stops at 24; the exact count, 22, is the one in the per-grid table above.
+
+Why Chebyshev on the coarse levels: the network predicts operators for the fine matrix only, so coarse levels need a classical smoother, and their Galerkin operators are not M-matrices. At 1024² the largest eigenvalue of $D^{-1} A_\ell$ ranges from 2.09 to 5.17 across the coarse levels, so a fixed Jacobi weight such as 2/3 is not a contraction on every level. Chebyshev's default Gershgorin bound covers the spectrum of each level by construction, with no eigenvalue estimate. With the hierarchy fixed and two smoothing steps, swapping the coarse-level smoother for damped Jacobi or FSAI changes the 1024² solve time by under 5% (FSAI adds 74 ms of setup).
+
+`warp.optim.linear.Chebyshev` is proposed in [NVIDIA/warp#2513](https://github.com/NVIDIA/warp/issues/2513) and is not in a Warp release yet. Until it is, `warp_kernels.py` stays the default GPU path, and the Chebyshev test skips on released Warp.
+
 ## Method
 
 - **Polynomial-preserving cell aggregation.** Cut-cell $Q_1$ elements are assembled with polygon-clipped quadrature. Nodes that only touch sliver cells are tied to well-posed root nodes by bilinear extrapolation $E$, and the solver works with $A = E^\top A_{\mathrm{raw}} E$ and $M = E^\top M_{\mathrm{raw}} E$. This keeps linear fields exact, so second-order accuracy and discrete conservation survive.
@@ -147,7 +163,7 @@ The method is not new in kind: it is a learned correction to smoothed aggregatio
 ## Limitations and next steps
 
 - **2D only.** All results are on 2D $Q_1$ cut-cell problems.
-- **Two levels.** The hierarchy is two-level with a direct coarse solve (dense Cholesky on the GPU, sparse LU on the CPU). At $224^2$ the coarse problem has 3,018 unknowns, which is fine, but this does not scale to large 3D problems without recursion.
+- **Two learned levels.** Only the finest level is learned. The default path is two-level with a direct coarse solve (dense Cholesky on the GPU, sparse LU on the CPU), whose dense coarse factor grows with the square of the coarse size: 1.1 GB at 448², 29 GB at 1024². The [multilevel preview](#multilevel-solve-on-warpoptimlinear-preview) recurses below the learned level with classical SA and Chebyshev smoothing, and needs a Warp build with `warp.optim.linear.Chebyshev`.
 - **Setup cost.** Graph-feature extraction runs in SciPy on the CPU and dominates setup: at $224^2$ the learned setup takes 456 ms against 84 ms for SA, and 392 ms of the 456 is feature extraction. Setup pays off only when one operator is reused across many right-hand sides.
 - **Tuned classical AMG is stronger.** With evolution-measure strength, energy-minimization interpolation and symmetric Gauss-Seidel, PyAMG needs 14.1 mean iterations against 19.3, and fewer on all 25 unseen geometries (see [Comparison with PyAMG](#comparison-with-pyamg)). The learned method wins against SA on the same fixed aggregates, and against default PyAMG on anisotropic problems.
 - **One consumer GPU.** All timings are from one RTX 5060 Ti in FP64, and the GPU timings are for the solve phase only.
@@ -160,7 +176,7 @@ Next steps: recursive multilevel hierarchy with the learned components applied p
 ```bash
 uv venv --python 3.12 .venv
 uv pip install --python .venv/bin/python -e ".[dev,baselines]"
-make test        # 16 tests: conservation, MMS order, partition of unity, SPD smoother, FD gradients, Warp parity, PyAMG smoke test
+make test        # 19 tests: conservation, MMS order, partition of unity, SPD smoother, FD gradients, Warp parity, multilevel Warp V-cycle, PyAMG smoke test
 make verify      # end-to-end check, under ten seconds on one GPU
 make benchmark   # retrains (31 s) and writes results/benchmark_results.json
 make ablation    # setup timings and prolongator/smoother ablation, results/setup_and_ablation.json

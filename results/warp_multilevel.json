@@ -1,0 +1,296 @@
+{
+ "device": "NVIDIA GeForce RTX 5060 Ti",
+ "warp": "1.21.0.dev0",
+ "grids": [
+  {
+   "nx": 224,
+   "n": 46478,
+   "sizes": [
+    46478,
+    3018,
+    792
+   ],
+   "operator_complexity": 1.2430686090225564,
+   "learned_setup_s": 1.7135243579978123,
+   "hierarchy_setup_s": 0.03479996899841353,
+   "lam_max": [
+    2.105785052405858,
+    2.349928943121782
+   ],
+   "two_level_coarse": 3018,
+   "two_level_dense_MB": 72.866592,
+   "rows": [
+    {
+     "variant": "existing two-level (warp_kernels.py)",
+     "iters": 24,
+     "solve_ms": 35.58845000225119,
+     "true_rel_res": 8.833744490851024e-12,
+     "coarse_factor_MB": 72.866592
+    },
+    {
+     "variant": "two-level, warp.optim.linear.cg",
+     "iters": 22,
+     "solve_ms": 13.721614988753572,
+     "true_rel_res": 8.569174399493567e-11,
+     "smoother_setup_ms": 4.464151003048755,
+     "converged": true
+    },
+    {
+     "variant": "multilevel, coarse jacobi w=2/3, k=2",
+     "iters": 23,
+     "solve_ms": 8.777738999924622,
+     "true_rel_res": 6.491689021658831e-11,
+     "smoother_setup_ms": 2.3450330045307055,
+     "converged": true
+    },
+    {
+     "variant": "multilevel, coarse jacobi w=4/(3 lam_max), k=2",
+     "iters": 23,
+     "solve_ms": 11.83856300485786,
+     "true_rel_res": 9.069091785281834e-11,
+     "smoother_setup_ms": 4.837268992559984,
+     "converged": true
+    },
+    {
+     "variant": "multilevel, coarse fsai, k=2",
+     "iters": 23,
+     "solve_ms": 12.649443990085274,
+     "true_rel_res": 3.199782236078456e-11,
+     "smoother_setup_ms": 7.5712329999078065,
+     "converged": true
+    },
+    {
+     "variant": "multilevel, coarse chebyshev, degree 2",
+     "iters": 23,
+     "solve_ms": 8.842809998895973,
+     "true_rel_res": 4.7478204918528996e-11,
+     "smoother_setup_ms": 1.5413179935421795,
+     "converged": true
+    },
+    {
+     "variant": "multilevel, coarse jacobi w=2/3, k=4",
+     "iters": 23,
+     "solve_ms": 13.136531997588463,
+     "true_rel_res": 4.134859620467205e-11,
+     "smoother_setup_ms": 2.0678939908975735,
+     "converged": true
+    },
+    {
+     "variant": "multilevel, coarse jacobi w=4/(3 lam_max), k=4",
+     "iters": 23,
+     "solve_ms": 13.168866993510164,
+     "true_rel_res": 4.4832427783883233e-11,
+     "smoother_setup_ms": 2.2213340125745162,
+     "converged": true
+    },
+    {
+     "variant": "multilevel, coarse fsai, k=4",
+     "iters": 22,
+     "solve_ms": 10.831426989170723,
+     "true_rel_res": 9.487052312403208e-11,
+     "smoother_setup_ms": 4.029011004604399,
+     "converged": true
+    },
+    {
+     "variant": "multilevel, coarse chebyshev, degree 4",
+     "iters": 23,
+     "solve_ms": 9.89152499823831,
+     "true_rel_res": 3.5212356393908206e-11,
+     "smoother_setup_ms": 1.6139939980348572,
+     "converged": true
+    }
+   ]
+  },
+  {
+   "nx": 448,
+   "n": 184701,
+   "sizes": [
+    184701,
+    11771,
+    3018,
+    792
+   ],
+   "operator_complexity": 1.2918074182930341,
+   "learned_setup_s": 4.11396034801146,
+   "hierarchy_setup_s": 0.19506324800022412,
+   "lam_max": [
+    2.046781692762461,
+    2.344078397894081,
+    2.012899503659314
+   ],
+   "two_level_coarse": 11771,
+   "two_level_dense_MB": 1108.451528,
+   "rows": [
+    {
+     "variant": "existing two-level (warp_kernels.py)",
+     "iters": 28,
+     "solve_ms": 311.1595810041763,
+     "true_rel_res": 6.640795354363534e-12,
+     "coarse_factor_MB": 1108.451528
+    },
+    {
+     "variant": "two-level, warp.optim.linear.cg",
+     "iters": 25,
+     "solve_ms": 102.62593798688613,
+     "true_rel_res": 5.084616007086183e-11,
+     "smoother_setup_ms": 23.21371200378053,
+     "converged": true
+    },
+    {
+     "variant": "multilevel, coarse jacobi w=2/3, k=2",
+     "iters": 27,
+     "solve_ms": 28.62645999994129,
+     "true_rel_res": 4.715485410762408e-11,
+     "smoother_setup_ms": 17.138583993073553,
+     "converged": true
+    },
+    {
+     "variant": "multilevel, coarse jacobi w=4/(3 lam_max), k=2",
+     "iters": 27,
+     "solve_ms": 31.736581993754953,
+     "true_rel_res": 5.049554879958025e-11,
+     "smoother_setup_ms": 17.957767995540053,
+     "converged": true
+    },
+    {
+     "variant": "multilevel, coarse fsai, k=2",
+     "iters": 25,
+     "solve_ms": 31.87779799918644,
+     "true_rel_res": 9.37729250541795e-11,
+     "smoother_setup_ms": 30.353309004567564,
+     "converged": true
+    },
+    {
+     "variant": "multilevel, coarse chebyshev, degree 2",
+     "iters": 26,
+     "solve_ms": 30.848352005705237,
+     "true_rel_res": 7.102602289969215e-11,
+     "smoother_setup_ms": 17.895733995828778,
+     "converged": true
+    },
+    {
+     "variant": "multilevel, coarse jacobi w=2/3, k=4",
+     "iters": 26,
+     "solve_ms": 37.361238995799795,
+     "true_rel_res": 5.1653569658682096e-11,
+     "smoother_setup_ms": 19.784937001531944,
+     "converged": true
+    },
+    {
+     "variant": "multilevel, coarse jacobi w=4/(3 lam_max), k=4",
+     "iters": 26,
+     "solve_ms": 37.21278300508857,
+     "true_rel_res": 5.3863980400107197e-11,
+     "smoother_setup_ms": 14.155554003082216,
+     "converged": true
+    },
+    {
+     "variant": "multilevel, coarse fsai, k=4",
+     "iters": 25,
+     "solve_ms": 32.95082598924637,
+     "true_rel_res": 7.05016578250738e-11,
+     "smoother_setup_ms": 16.228305001277477,
+     "converged": true
+    },
+    {
+     "variant": "multilevel, coarse chebyshev, degree 4",
+     "iters": 25,
+     "solve_ms": 30.55240800313186,
+     "true_rel_res": 9.354575269994243e-11,
+     "smoother_setup_ms": 10.409133989014663,
+     "converged": true
+    }
+   ]
+  },
+  {
+   "nx": 1024,
+   "n": 961411,
+   "sizes": [
+    961411,
+    60604,
+    15321,
+    3919,
+    1021,
+    277
+   ],
+   "operator_complexity": 1.3304853044475056,
+   "learned_setup_s": 18.523642543994356,
+   "hierarchy_setup_s": 0.9463903200085042,
+   "lam_max": [
+    2.12615754664992,
+    2.303782000383847,
+    2.0934162091683253,
+    2.7758855993777543,
+    5.171356773121351
+   ],
+   "two_level_coarse": 60604,
+   "two_level_dense_MB": 29382.758528,
+   "rows": [
+    {
+     "variant": "multilevel, coarse jacobi w=2/3, k=2",
+     "iters": 29,
+     "solve_ms": 133.57599099981599,
+     "true_rel_res": 6.622887939941612e-11,
+     "smoother_setup_ms": 56.99645300046541,
+     "converged": true
+    },
+    {
+     "variant": "multilevel, coarse jacobi w=4/(3 lam_max), k=2",
+     "iters": 29,
+     "solve_ms": 130.70439400325995,
+     "true_rel_res": 8.343714123834059e-11,
+     "smoother_setup_ms": 45.1392270042561,
+     "converged": true
+    },
+    {
+     "variant": "multilevel, coarse fsai, k=2",
+     "iters": 28,
+     "solve_ms": 130.6216099910671,
+     "true_rel_res": 6.826460128746336e-11,
+     "smoother_setup_ms": 116.99262300680857,
+     "converged": true
+    },
+    {
+     "variant": "multilevel, coarse chebyshev, degree 2",
+     "iters": 29,
+     "solve_ms": 127.9456430056598,
+     "true_rel_res": 5.528894388033718e-11,
+     "smoother_setup_ms": 43.37207300704904,
+     "converged": true
+    },
+    {
+     "variant": "multilevel, coarse jacobi w=2/3, k=4",
+     "iters": 28,
+     "solve_ms": 138.7542430020403,
+     "true_rel_res": 8.762439466490124e-11,
+     "smoother_setup_ms": 45.03793800540734,
+     "converged": true
+    },
+    {
+     "variant": "multilevel, coarse jacobi w=4/(3 lam_max), k=4",
+     "iters": 28,
+     "solve_ms": 139.01858999452088,
+     "true_rel_res": 9.535535675632285e-11,
+     "smoother_setup_ms": 43.91293200023938,
+     "converged": true
+    },
+    {
+     "variant": "multilevel, coarse fsai, k=4",
+     "iters": 27,
+     "solve_ms": 144.96582400170155,
+     "true_rel_res": 8.399750497697869e-11,
+     "smoother_setup_ms": 116.16789099934977,
+     "converged": true
+    },
+    {
+     "variant": "multilevel, coarse chebyshev, degree 4",
+     "iters": 28,
+     "solve_ms": 137.8388070006622,
+     "true_rel_res": 6.448174453506991e-11,
+     "smoother_setup_ms": 42.48140500567388,
+     "converged": true
+    }
+   ]
+  }
+ ]
+}
